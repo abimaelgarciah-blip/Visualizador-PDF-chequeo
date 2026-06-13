@@ -8,8 +8,10 @@
 "use strict";
 
 // Worker de PDF.js
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+}
 
 // ---- Estado ----
 const state = {
@@ -102,16 +104,27 @@ function playFlipSound() {
 //  CARGA Y RENDER DEL PDF
 // =========================================================
 async function openFile(file) {
-  if (!file || file.type !== "application/pdf") {
+  if (!file || (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name))) {
     alert("Por favor selecciona un archivo PDF válido.");
+    return;
+  }
+
+  // Verifica que las librerías externas se hayan cargado
+  if (typeof window.pdfjsLib === "undefined") {
+    alert("No se cargó la librería PDF.js (revisa tu conexión a Internet).");
+    return;
+  }
+  if (typeof window.St === "undefined" || typeof St.PageFlip === "undefined") {
+    alert("No se cargó la librería del flipbook (revisa tu conexión a Internet).");
     return;
   }
 
   showLoader("Leyendo archivo…");
   const arrayBuffer = await file.arrayBuffer();
 
+  let pdf;
   try {
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     state.totalPages = pdf.numPages;
 
     const images = [];
@@ -144,7 +157,8 @@ async function openFile(file) {
   } catch (err) {
     console.error(err);
     hideLoader();
-    alert("No se pudo abrir el PDF. Puede estar dañado o protegido.");
+    const msg = (err && err.message) ? `\n\nDetalle: ${err.message}` : "";
+    alert("No se pudo procesar el PDF. Puede estar dañado o protegido." + msg);
   }
 }
 
